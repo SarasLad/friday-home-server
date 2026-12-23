@@ -13,8 +13,11 @@ TEMP_MAX=75       # Celsius
 ALERTS=()
 
 # CPU usage approximation (fallback-friendly)
-CPU_USAGE=$(top -bn1 | awk '/Cpu\(s\)/ {print 100-$8}' | cut -d. -f1)
-CPU_USAGE=${CPU_USAGE:-0}
+read_cpu() { awk '/^cpu / {print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6}' /proc/stat; }
+read -r t1 i1 < <(read_cpu)
+sleep 5
+read -r t2 i2 < <(read_cpu)
+CPU_USAGE=$(( 100 * ((t2 - t1) - (i2 - i1)) / (t2 - t1) ))
 
 # Memory usage %
 MEM_USAGE=$(free | awk '/Mem:/ {printf "%.0f", $3/$2*100}')
@@ -23,8 +26,8 @@ MEM_USAGE=$(free | awk '/Mem:/ {printf "%.0f", $3/$2*100}')
 DISK_USAGE=$(df -P / | awk 'NR==2 {gsub(/%/,"",$5); print $5}')
 
 # Temperature (first value from sensors)
-TEMP_RAW=$(sensors 2>/dev/null | awk '/\+.*C/ {gsub(/\+|C/,""); print int($1); exit}')
-TEMP=${TEMP_RAW:-0}
+TEMP=$(sensors -u 2>/dev/null | awk '/temp[0-9]+_input/ {if ($2>m) m=$2} END {printf "%d", m}')
+TEMP=${TEMP:-0}
 
 [[ "$CPU_USAGE" -ge "$CPU_MAX" ]]  && ALERTS+=("CPU usage ${CPU_USAGE}%")
 [[ "$MEM_USAGE" -ge "$MEM_MAX" ]]  && ALERTS+=("Memory usage ${MEM_USAGE}%")
